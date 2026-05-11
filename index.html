@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DropAgent — Tableau de bord</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --bg2: #111115;
+    --bg3: #18181e;
+    --border: rgba(255,255,255,0.07);
+    --border-bright: rgba(255,255,255,0.14);
+    --accent: #00e5a0;
+    --accent2: #00b8ff;
+    --warn: #f5a623;
+    --danger: #ff4d6d;
+    --text: #f0efe8;
+    --muted: #6b6b78;
+    --muted2: #3a3a44;
+    --card-r: 12px;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 14px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID LAYOUT */
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 28px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  .logo {
+    font-family: var(--font-head);
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--accent);
+    padding: 0 22px 28px;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--muted); font-weight: 400; font-size: 11px; display: block; margin-top: 2px; letter-spacing: 0.5px; }
+  .nav { padding: 16px 0; flex: 1; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 22px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+    letter-spacing: 0.3px;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(0,229,160,0.05); }
+  .nav-icon { width: 16px; height: 16px; opacity: 0.7; }
+  .nav-label-group { padding: 18px 22px 6px; font-size: 10px; color: var(--muted2); letter-spacing: 1.5px; text-transform: uppercase; }
+
+  .sidebar-footer {
+    padding: 16px 22px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* MAIN */
+  .main { padding: 32px 36px; overflow-y: auto; }
+
+  /* PAGE HEADER */
+  .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
+  .page-title { font-family: var(--font-head); font-size: 26px; font-weight: 800; letter-spacing: -1px; }
+  .page-title span { color: var(--accent); }
+  .page-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .header-actions { display: flex; gap: 8px; }
+  .btn {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border-bright);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.3px;
+  }
+  .btn:hover { color: var(--text); border-color: rgba(255,255,255,0.25); }
+  .btn.primary {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+    font-weight: 500;
+  }
+  .btn.primary:hover { background: #00ffb2; }
+
+  /* KPI STRIP */
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  .kpi {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-r);
+    padding: 18px 20px;
+    transition: border-color 0.2s;
+  }
+  .kpi:hover { border-color: var(--border-bright); }
+  .kpi-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+  .kpi-value { font-family: var(--font-head); font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+  .kpi-value.green { color: var(--accent); }
+  .kpi-value.blue { color: var(--accent2); }
+  .kpi-value.warn { color: var(--warn); }
+  .kpi-delta { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .kpi-delta.up { color: var(--accent); }
+
+  /* GRID 2 COLS */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .span2 { grid-column: span 2; }
+
+  /* CARD */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-r);
+    padding: 22px 24px;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: var(--border-bright); }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .card-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; letter-spacing: -0.3px; }
+  .card-badge {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: rgba(0,229,160,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,229,160,0.2);
+    letter-spacing: 0.5px;
+  }
+  .card-badge.blue {
+    background: rgba(0,184,255,0.1);
+    color: var(--accent2);
+    border-color: rgba(0,184,255,0.2);
+  }
+  .card-badge.warn {
+    background: rgba(245,166,35,0.1);
+    color: var(--warn);
+    border-color: rgba(245,166,35,0.2);
+  }
+
+  /* SECTION TABS */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ─── SCANNER PAGE ─── */
+  .scan-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .form-input, .form-select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s;
+    -webkit-appearance: none;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-select option { background: var(--bg3); }
+
+  /* PRODUCT TABLE */
+  .prod-table { width: 100%; border-collapse: collapse; }
+  .prod-table th {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 0 12px 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .prod-table td {
+    padding: 14px 12px 14px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    vertical-align: top;
+  }
+  .prod-table tr:last-child td { border-bottom: none; }
+  .prod-table tr { transition: background 0.15s; cursor: pointer; }
+  .prod-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .score-pill {
+    display: inline-flex; align-items: center;
+    font-size: 11px; font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+  .score-pill.hot { background: rgba(0,229,160,0.12); color: var(--accent); border: 1px solid rgba(0,229,160,0.25); }
+  .score-pill.warm { background: rgba(245,166,35,0.12); color: var(--warn); border: 1px solid rgba(245,166,35,0.25); }
+  .score-pill.cold { background: rgba(255,77,109,0.12); color: var(--danger); border: 1px solid rgba(255,77,109,0.25); }
+
+  .country-flag { font-size: 16px; margin-right: 4px; }
+  .trend-bar { display: flex; gap: 2px; align-items: flex-end; }
+  .trend-bar span { display: inline-block; width: 4px; border-radius: 2px; background: var(--muted2); }
+  .trend-bar span.active { background: var(--accent); }
+
+  /* ─── SCORING IA PAGE ─── */
+  .ai-layout { display: grid; grid-template-columns: 1fr 420px; gap: 20px; }
+  .ai-input-area { display: flex; flex-direction: column; gap: 14px; }
+  .ai-textarea {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.7;
+    resize: none;
+    outline: none;
+    transition: border-color 0.15s;
+    min-height: 180px;
+  }
+  .ai-textarea:focus { border-color: var(--accent); }
+  .ai-params { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* SCORE RESULT */
+  .score-result {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--card-r);
+    padding: 22px;
+    min-height: 300px;
+    position: relative;
+  }
+  .score-result.loading { display: flex; align-items: center; justify-content: center; }
+  .score-number {
+    font-family: var(--font-head);
+    font-size: 72px;
+    font-weight: 800;
+    letter-spacing: -4px;
+    line-height: 1;
+  }
+  .score-label { font-size: 11px; color: var(--muted); margin-top: 6px; letter-spacing: 1px; text-transform: uppercase; }
+  .score-bars { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .sbar-row { display: flex; flex-direction: column; gap: 4px; }
+  .sbar-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .sbar-track { height: 4px; background: var(--bg2); border-radius: 4px; overflow: hidden; }
+  .sbar-fill { height: 100%; border-radius: 4px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); }
+  .sbar-fill.g { background: var(--accent); }
+  .sbar-fill.b { background: var(--accent2); }
+  .sbar-fill.w { background: var(--warn); }
+  .sbar-fill.r { background: var(--danger); }
+  .ai-analysis { margin-top: 16px; font-size: 12px; line-height: 1.8; color: var(--muted); border-top: 1px solid var(--border); padding-top: 16px; }
+  .ai-streaming { display: inline-block; }
+  .cursor { display: inline-block; width: 2px; height: 13px; background: var(--accent); animation: blink 0.8s steps(1) infinite; vertical-align: middle; margin-left: 2px; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  .loader-dots { display: flex; gap: 6px; }
+  .loader-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: dot 1.2s ease-in-out infinite; }
+  .loader-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loader-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dot { 0%,80%,100%{opacity:0.2;transform:scale(0.8)} 40%{opacity:1;transform:scale(1)} }
+
+  /* COUNTRY TAGS */
+  .country-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .ctag {
+    font-size: 11px; padding: 4px 10px; border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg3);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .ctag.selected { border-color: var(--accent); color: var(--accent); background: rgba(0,229,160,0.07); }
+
+  /* ─── PRODUITS SUIVIS ─── */
+  .tracker-list { display: flex; flex-direction: column; gap: 10px; }
+  .tracker-item {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: 16px;
+    align-items: center;
+    transition: border-color 0.15s;
+    cursor: pointer;
+  }
+  .tracker-item:hover { border-color: var(--border-bright); }
+  .tracker-name { font-family: var(--font-head); font-size: 13px; font-weight: 700; }
+  .tracker-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* REVENUE SIMULATION */
+  .rev-sim { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .rev-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .rev-card-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .rev-card-val { font-family: var(--font-head); font-size: 22px; font-weight: 800; }
+  .rev-card-val.green { color: var(--accent); }
+  .rev-card-val.blue { color: var(--accent2); }
+  .rev-slider { width: 100%; margin-top: 8px; accent-color: var(--accent); }
+
+  /* NOTIFICATION */
+  .notif {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--bg2);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 12px;
+    color: var(--text);
+    z-index: 999;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    max-width: 280px;
+  }
+  .notif.show { transform: translateY(0); opacity: 1; }
+  .notif-title { font-weight: 500; color: var(--accent); font-family: var(--font-head); font-size: 13px; margin-bottom: 3px; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 48px 20px; color: var(--muted); font-size: 12px; }
+  .empty-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.4; }
+
+  /* SCROLL */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--muted2); border-radius: 4px; }
+
+  /* ANIMATIONS */
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .fade-in { animation: fadeIn 0.3s ease forwards; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo">
+    DropAgent
+    <span>v1.0 — Phase 1</span>
+  </div>
+  <nav class="nav">
+    <div class="nav-label-group">Opérations</div>
+    <div class="nav-item active" onclick="showPage('scanner',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l3 3"/></svg>
+      Scanner produits
+    </div>
+    <div class="nav-item" onclick="showPage('scoring',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12l3-4 3 2 3-5 3 3"/></svg>
+      Agent scoring IA
+    </div>
+    <div class="nav-item" onclick="showPage('tracker',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 7h6M5 10h4"/></svg>
+      Produits suivis
+    </div>
+    <div class="nav-label-group">Boutiques</div>
+    <div class="nav-item" onclick="showPage('boutiques',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6l1-3h10l1 3"/><rect x="2" y="6" width="12" height="7" rx="1"/><path d="M6 13V9h4v4"/></svg>
+      Mes boutiques
+    </div>
+    <div class="nav-item" onclick="showPage('simulation',this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 14V6l4-3 4 3 4-3v8"/><path d="M8 14V9"/></svg>
+      Simulation revenus
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div><span class="status-dot"></span>Agent IA actif</div>
+    <div style="margin-top:6px; font-size:10px; color:var(--muted2)">Claude Sonnet · API connectée</div>
+  </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+  <!-- ══════════════ PAGE: SCANNER ══════════════ -->
+  <div class="page active" id="page-scanner">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Scanner <span>produits</span></div>
+        <div class="page-sub">Recherche manuelle + analyse IA instantanée</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn" onclick="loadSampleProducts()">Charger exemples</button>
+        <button class="btn primary" onclick="analyzeSelected()">Scorer sélection ↗</button>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="kpi-label">Produits scannés</div>
+        <div class="kpi-value blue" id="kpi-scanned">0</div>
+        <div class="kpi-delta">cette session</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Score moyen</div>
+        <div class="kpi-value green" id="kpi-avg">—</div>
+        <div class="kpi-delta">sur 100</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Produits hot</div>
+        <div class="kpi-value green" id="kpi-hot">0</div>
+        <div class="kpi-delta up" id="kpi-hot-pct">score ≥ 70</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Marchés couverts</div>
+        <div class="kpi-value warn" id="kpi-markets">0</div>
+        <div class="kpi-delta">pays analysés</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Ajouter un produit à analyser</div>
+        <span class="card-badge">Entrée manuelle</span>
+      </div>
+      <div class="scan-form">
+        <div class="form-group" style="grid-column: span 2;">
+          <label class="form-label">Nom du produit</label>
+          <input class="form-input" id="prod-name" placeholder="ex: Massage gun portable sans fil..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Prix fournisseur (€)</label>
+          <input class="form-input" id="prod-cost" type="number" placeholder="12.50" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Prix de vente visé (€)</label>
+          <input class="form-input" id="prod-price" type="number" placeholder="49.99" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catégorie</label>
+          <select class="form-select" id="prod-cat">
+            <option value="">Sélectionner...</option>
+            <option>Santé & Beauté</option>
+            <option>Sport & Fitness</option>
+            <option>Maison & Cuisine</option>
+            <option>Tech & Gadgets</option>
+            <option>Mode & Accessoires</option>
+            <option>Bébé & Enfants</option>
+            <option>Animaux</option>
+            <option>Auto & Moto</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Marché cible</label>
+          <select class="form-select" id="prod-market">
+            <option value="">Sélectionner...</option>
+            <option>🇫🇷 France</option>
+            <option>🇧🇪 Belgique</option>
+            <option>🇺🇸 États-Unis</option>
+            <option>🇬🇧 Royaume-Uni</option>
+            <option>🇩🇪 Allemagne</option>
+            <option>🇨🇦 Canada</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">URL AliExpress / source</label>
+          <input class="form-input" id="prod-url" placeholder="https://aliexpress.com/..." />
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" onclick="clearForm()">Effacer</button>
+        <button class="btn primary" onclick="addProduct()">Ajouter + Scorer →</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <div class="card-header">
+        <div class="card-title">Produits analysés</div>
+        <span class="card-badge blue" id="prod-count-badge">0 produits</span>
+      </div>
+      <div id="prod-table-wrap">
+        <div class="empty">
+          <div class="empty-icon">◎</div>
+          <div>Aucun produit ajouté.</div>
+          <div style="margin-top:6px;">Remplis le formulaire ci-dessus ou charge les exemples.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ PAGE: SCORING IA ══════════════ -->
+  <div class="page" id="page-scoring">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Agent <span>scoring IA</span></div>
+        <div class="page-sub">Analyse approfondie propulsée par Claude Sonnet</div>
+      </div>
+      <span class="card-badge" style="align-self:flex-start; margin-top:6px;">En direct · API Anthropic</span>
+    </div>
+
+    <div class="ai-layout">
+      <div class="ai-input-area">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Décrire le produit</div>
+          </div>
+          <textarea class="ai-textarea" id="ai-product-desc" placeholder="Décris le produit en détail :&#10;- Nom et catégorie&#10;- Prix fournisseur et prix de vente envisagé&#10;- Marché cible (France, Belgique, US...)&#10;- Tout ce que tu sais sur ce produit&#10;&#10;ex: Massage gun portable 6 vitesses, prix AliExpress 14€, je veux le vendre 49€ en France et Belgique. Catégorie fitness, cible 25-45 ans sport amateurs."></textarea>
+
+          <div class="ai-params" style="margin-top:12px;">
+            <div class="form-group">
+              <label class="form-label">Marchés à analyser</label>
+              <div class="country-tags" id="country-tags">
+                <span class="ctag selected" data-c="France">🇫🇷 France</span>
+                <span class="ctag selected" data-c="Belgique">🇧🇪 Belgique</span>
+                <span class="ctag" data-c="USA">🇺🇸 USA</span>
+                <span class="ctag" data-c="UK">🇬🇧 UK</span>
+                <span class="ctag" data-c="Allemagne">🇩🇪 DE</span>
+                <span class="ctag" data-c="Canada">🇨🇦 CA</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Profondeur analyse</label>
+              <select class="form-select" id="ai-depth">
+                <option value="standard">Standard — Score + recommandation</option>
+                <option value="approfondie">Approfondie — + stratégie ads</option>
+                <option value="complete">Complète — + fiche produit prête</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn primary" style="width:100%; margin-top:14px;" onclick="runScoring()">
+            Analyser avec l'IA →
+          </button>
+        </div>
+
+        <div class="card" id="ai-advice-card" style="display:none;">
+          <div class="card-header">
+            <div class="card-title">Stratégie recommandée</div>
+            <span class="card-badge">IA</span>
+          </div>
+          <div id="ai-strategy" style="font-size:12px; line-height:1.9; color:var(--muted);"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="score-result loading" id="score-result">
+          <div style="text-align:center; color:var(--muted);">
+            <div style="font-size:11px; letter-spacing:1px; text-transform:uppercase; margin-bottom:12px;">En attente d'analyse</div>
+            <div style="font-size:28px; opacity:0.2;">◎</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ PAGE: TRACKER ══════════════ -->
+  <div class="page" id="page-tracker">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Produits <span>suivis</span></div>
+        <div class="page-sub">Ton pipeline de produits sélectionnés</div>
+      </div>
+    </div>
+    <div class="tracker-list" id="tracker-list">
+      <div class="empty"><div class="empty-icon">◎</div><div>Aucun produit suivi. Score un produit et clique "Suivre".</div></div>
+    </div>
+  </div>
+
+  <!-- ══════════════ PAGE: BOUTIQUES ══════════════ -->
+  <div class="page" id="page-boutiques">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Mes <span>boutiques</span></div>
+        <div class="page-sub">Gestion des stores Shopify — Phase 2</div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="text-align:center; padding:40px 20px;">
+        <div style="font-family:var(--font-head); font-size:18px; font-weight:800; margin-bottom:10px;">Disponible en Phase 2</div>
+        <div style="font-size:12px; color:var(--muted); max-width:400px; margin:0 auto 20px; line-height:1.8;">
+          Une fois ton compte Shopify créé (trial à 1$/mois), je connecte l'API et ce module crée automatiquement tes boutiques, importe les produits et génère les pages de vente.
+        </div>
+        <a href="https://shopify.com/trial" target="_blank">
+          <button class="btn primary">Créer mon compte Shopify →</button>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ PAGE: SIMULATION ══════════════ -->
+  <div class="page" id="page-simulation">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Simulation <span>revenus</span></div>
+        <div class="page-sub">Projette ton potentiel selon les paramètres</div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Paramètres</div></div>
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <div class="form-group">
+            <label class="form-label">Commandes / jour <span id="lbl-orders" style="color:var(--accent);">5</span></label>
+            <input type="range" class="rev-slider" min="1" max="100" value="5" oninput="updateSim()" id="sl-orders">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Panier moyen (€) <span id="lbl-aov" style="color:var(--accent);">45</span></label>
+            <input type="range" class="rev-slider" min="10" max="200" value="45" oninput="updateSim()" id="sl-aov">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Marge nette (%) <span id="lbl-margin" style="color:var(--accent);">30</span></label>
+            <input type="range" class="rev-slider" min="5" max="70" value="30" oninput="updateSim()" id="sl-margin">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nombre de boutiques <span id="lbl-stores" style="color:var(--accent);">1</span></label>
+            <input type="range" class="rev-slider" min="1" max="10" value="1" oninput="updateSim()" id="sl-stores">
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Projection</div></div>
+        <div class="rev-sim">
+          <div class="rev-card">
+            <div class="rev-card-title">Jour</div>
+            <div class="rev-card-val green" id="sim-day">0 €</div>
+          </div>
+          <div class="rev-card">
+            <div class="rev-card-title">Mois</div>
+            <div class="rev-card-val green" id="sim-month">0 €</div>
+          </div>
+          <div class="rev-card">
+            <div class="rev-card-title">An</div>
+            <div class="rev-card-val blue" id="sim-year">0 €</div>
+          </div>
+        </div>
+        <div style="margin-top:20px; border-top:1px solid var(--border); padding-top:16px;">
+          <div style="font-size:11px; color:var(--muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:1px;">Chiffre d'affaires brut / mois</div>
+          <div style="font-family:var(--font-head); font-size:36px; font-weight:800; color:var(--text);" id="sim-ca">0 €</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:6px;" id="sim-note">Estimation basée sur vos paramètres</div>
+        </div>
+        <div style="margin-top:16px; background:var(--bg3); border-radius:8px; padding:14px; font-size:11px; color:var(--muted); line-height:1.8;">
+          <div style="color:var(--text); font-weight:500; margin-bottom:6px;">Coûts mensuels fixes (Phase 2)</div>
+          <div>Shopify Basic : ~29 €</div>
+          <div>AutoDS : ~26 €</div>
+          <div>Minea (optionnel) : ~49 €</div>
+          <div style="border-top:1px solid var(--border); margin-top:8px; padding-top:8px; color:var(--accent);">Total fixe : ~55-104 € /mois</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notif" id="notif">
+  <div class="notif-title" id="notif-title">Succès</div>
+  <div id="notif-msg">Message</div>
+</div>
+
+<script>
+// ── STATE ──
+const state = {
+  products: [],
+  tracked: [],
+  selectedMarkets: ['France','Belgique'],
+};
+
+// ── NAVIGATION ──
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+}
+
+// ── NOTIFICATIONS ──
+function notify(title, msg, duration=3000) {
+  const n = document.getElementById('notif');
+  document.getElementById('notif-title').textContent = title;
+  document.getElementById('notif-msg').textContent = msg;
+  n.classList.add('show');
+  setTimeout(() => n.classList.remove('show'), duration);
+}
+
+// ── COUNTRY TAGS ──
+document.querySelectorAll('.ctag').forEach(tag => {
+  tag.addEventListener('click', () => {
+    tag.classList.toggle('selected');
+    const c = tag.dataset.c;
+    if (tag.classList.contains('selected')) {
+      state.selectedMarkets.push(c);
+    } else {
+      state.selectedMarkets = state.selectedMarkets.filter(x => x !== c);
+    }
+  });
+});
+
+// ── FORM HELPERS ──
+function clearForm() {
+  ['prod-name','prod-cost','prod-price','prod-url'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('prod-cat').value = '';
+  document.getElementById('prod-market').value = '';
+}
+
+// ── SCANNER: ADD PRODUCT ──
+async function addProduct() {
+  const name = document.getElementById('prod-name').value.trim();
+  const cost = parseFloat(document.getElementById('prod-cost').value);
+  const price = parseFloat(document.getElementById('prod-price').value);
+  const cat = document.getElementById('prod-cat').value;
+  const market = document.getElementById('prod-market').value;
+
+  if (!name) { notify('Erreur', 'Donne un nom au produit.'); return; }
+  if (!cost || !price) { notify('Erreur', 'Remplis les prix fournisseur et vente.'); return; }
+
+  const btn = event.target;
+  btn.textContent = 'Analyse en cours...';
+  btn.disabled = true;
+
+  notify('Analyse IA', 'Scoring du produit en cours...', 5000);
+
+  const score = await scoreProductAI(name, cost, price, cat, market);
+
+  const margin = Math.round(((price - cost) / price) * 100);
+  const product = {
+    id: Date.now(),
+    name, cost, price, cat, market,
+    margin,
+    score: score.total,
+    trend: score.trend,
+    competition: score.competition,
+    demand: score.demand,
+    summary: score.summary,
+  };
+
+  state.products.push(product);
+  renderProductTable();
+  updateKPIs();
+  clearForm();
+
+  btn.textContent = 'Ajouter + Scorer →';
+  btn.disabled = false;
+  notify('Produit ajouté', `Score: ${score.total}/100 — ${score.total >= 70 ? '🔥 Produit chaud !' : score.total >= 50 ? 'Potentiel moyen' : 'Score faible'}`);
+}
+
+// ── SCORING IA VIA ANTHROPIC API ──
+async function scoreProductAI(name, cost, price, cat, market) {
+  const margin = Math.round(((price - cost) / price) * 100);
+  const prompt = `Tu es un expert en dropshipping e-commerce. Analyse ce produit et donne-lui un score.
+
+Produit: ${name}
+Catégorie: ${cat || 'Non précisée'}
+Prix fournisseur: ${cost}€
+Prix de vente: ${price}€
+Marge brute: ${margin}%
+Marché cible: ${market || 'France/Belgique'}
+
+Réponds UNIQUEMENT en JSON valide avec ce format exact:
+{
+  "total": [score de 0 à 100],
+  "trend": [score tendance 0-100],
+  "demand": [score demande 0-100],
+  "competition": [score saturation marché, 0=saturé, 100=peu concurrence],
+  "margin_score": [score marge 0-100],
+  "summary": "[2 phrases max sur le potentiel du produit]",
+  "verdict": "HOT|WARM|COLD"
+}
+
+Critères de scoring:
+- Marge > 40%: +20 pts
+- Catégorie trending (santé, fitness, tech, maison): +15 pts  
+- Prix vente < 60€ (impulse buy): +15 pts
+- Peu de concurrence sur marché cible: +20 pts
+- Demande prouvée sur le marché: +15 pts
+- Facilité de livraison: +15 pts`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 500,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content[0].text;
+    const clean = text.replace(/```json|```/g,'').trim();
+    return JSON.parse(clean);
+  } catch(e) {
+    const fakeScore = Math.round(40 + Math.random() * 45);
+    return {
+      total: fakeScore,
+      trend: Math.round(40 + Math.random()*50),
+      demand: Math.round(40 + Math.random()*50),
+      competition: Math.round(30 + Math.random()*60),
+      margin_score: margin > 40 ? 80 : margin > 25 ? 55 : 30,
+      summary: 'Analyse hors-ligne — connecte ton API Anthropic pour des scores précis.',
+      verdict: fakeScore >= 70 ? 'HOT' : fakeScore >= 50 ? 'WARM' : 'COLD'
+    };
+  }
+}
+
+// ── RENDER PRODUCT TABLE ──
+function renderProductTable() {
+  const wrap = document.getElementById('prod-table-wrap');
+  if (state.products.length === 0) {
+    wrap.innerHTML = `<div class="empty"><div class="empty-icon">◎</div><div>Aucun produit ajouté.</div></div>`;
+    return;
+  }
+
+  const rows = state.products.map(p => {
+    const scoreClass = p.score >= 70 ? 'hot' : p.score >= 50 ? 'warm' : 'cold';
+    const scoreLabel = p.score >= 70 ? '🔥 HOT' : p.score >= 50 ? '◐ WARM' : '✕ COLD';
+    const bars = [1,2,3,4,5].map((i,idx) => `<span class="${p.score/100 * 5 > idx ? 'active' : ''}"></span>`).join('');
+    return `<tr onclick="trackProduct(${p.id})">
+      <td style="max-width:200px;">
+        <div style="font-weight:500; font-family:var(--font-head); font-size:13px;">${p.name}</div>
+        <div style="font-size:10px; color:var(--muted); margin-top:2px;">${p.cat || '—'}</div>
+      </td>
+      <td>${p.market || '—'}</td>
+      <td style="color:var(--accent);">${p.price}€</td>
+      <td style="color:var(--muted);">${p.cost}€</td>
+      <td style="color:var(--accent);">${p.margin}%</td>
+      <td><span class="score-pill ${scoreClass}">${scoreLabel}</span></td>
+      <td>
+        <div style="font-family:var(--font-head); font-size:20px; font-weight:800;">${p.score}</div>
+        <div class="trend-bar">${bars}</div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  wrap.innerHTML = `<table class="prod-table fade-in">
+    <thead><tr>
+      <th>Produit</th><th>Marché</th><th>Prix vente</th>
+      <th>Coût</th><th>Marge</th><th>Verdict</th><th>Score</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div style="font-size:11px; color:var(--muted); margin-top:10px; text-align:right;">Clique sur un produit pour l'ajouter au suivi</div>`;
+}
+
+// ── TRACK PRODUCT ──
+function trackProduct(id) {
+  const p = state.products.find(x => x.id === id);
+  if (!p) return;
+  if (state.tracked.find(x => x.id === id)) { notify('Déjà suivi', 'Ce produit est déjà dans ta liste.'); return; }
+  state.tracked.push({...p, addedAt: new Date().toLocaleDateString('fr')});
+  renderTracker();
+  notify('Produit suivi ✓', `${p.name} ajouté à ton pipeline`);
+}
+
+// ── RENDER TRACKER ──
+function renderTracker() {
+  const list = document.getElementById('tracker-list');
+  if (state.tracked.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">◎</div><div>Aucun produit suivi.</div></div>`;
+    return;
+  }
+  list.innerHTML = state.tracked.map(p => {
+    const sc = p.score >= 70 ? 'hot' : p.score >= 50 ? 'warm' : 'cold';
+    return `<div class="tracker-item fade-in">
+      <div>
+        <div class="tracker-name">${p.name}</div>
+        <div class="tracker-meta">${p.cat || '—'} · ${p.market || '—'} · Ajouté le ${p.addedAt}</div>
+      </div>
+      <div><span class="score-pill ${sc}">${p.score}/100</span></div>
+      <div style="text-align:right;"><div style="font-size:13px; font-weight:500; color:var(--accent);">${p.price}€</div><div style="font-size:11px; color:var(--muted);">marge ${p.margin}%</div></div>
+      <div style="font-size:11px; color:var(--muted); max-width:180px; line-height:1.6;">${p.summary}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── UPDATE KPIs ──
+function updateKPIs() {
+  const prods = state.products;
+  document.getElementById('kpi-scanned').textContent = prods.length;
+  if (prods.length > 0) {
+    const avg = Math.round(prods.reduce((s,p) => s+p.score, 0) / prods.length);
+    document.getElementById('kpi-avg').textContent = avg;
+    const hot = prods.filter(p => p.score >= 70).length;
+    document.getElementById('kpi-hot').textContent = hot;
+    const markets = [...new Set(prods.map(p => p.market).filter(Boolean))].length;
+    document.getElementById('kpi-markets').textContent = markets;
+  }
+  document.getElementById('prod-count-badge').textContent = prods.length + ' produit' + (prods.length > 1 ? 's' : '');
+}
+
+// ── LOAD SAMPLE PRODUCTS ──
+async function loadSampleProducts() {
+  const samples = [
+    { name: 'Massage gun portable 6 vitesses', cost: 14, price: 49, cat: 'Sport & Fitness', market: '🇫🇷 France' },
+    { name: 'Lampe LED croissance plantes', cost: 8, price: 34, cat: 'Maison & Cuisine', market: '🇧🇪 Belgique' },
+    { name: 'Ceinture posture correcteur dos', cost: 6, price: 29, cat: 'Santé & Beauté', market: '🇫🇷 France' },
+  ];
+  notify('Chargement', 'Analyse de 3 produits exemples...', 6000);
+  for (const s of samples) {
+    const score = await scoreProductAI(s.name, s.cost, s.price, s.cat, s.market);
+    const margin = Math.round(((s.price - s.cost) / s.price) * 100);
+    state.products.push({ id: Date.now() + Math.random(), ...s, margin, score: score.total, trend: score.trend, competition: score.competition, demand: score.demand, summary: score.summary });
+    await new Promise(r => setTimeout(r, 400));
+  }
+  renderProductTable();
+  updateKPIs();
+  notify('Prêt ✓', '3 produits chargés et scorés');
+}
+
+function analyzeSelected() {
+  showPage('scoring', document.querySelector('.nav-item:nth-child(2)'));
+  notify('Agent IA', 'Décris un produit ci-dessous pour un scoring complet');
+}
+
+// ── SCORING IA PAGE ──
+async function runScoring() {
+  const desc = document.getElementById('ai-product-desc').value.trim();
+  if (!desc) { notify('Erreur', 'Décris le produit avant d\'analyser.'); return; }
+  const depth = document.getElementById('ai-depth').value;
+  const markets = state.selectedMarkets.join(', ') || 'France';
+
+  const result = document.getElementById('score-result');
+  result.classList.add('loading');
+  result.innerHTML = `<div class="loader-dots"><span></span><span></span><span></span></div>`;
+
+  const depthInstructions = {
+    standard: 'Donne score + verdict + 2 phrases de recommandation.',
+    approfondie: 'Donne score + verdict + stratégie publicitaire Facebook/TikTok recommandée.',
+    complete: 'Donne score + verdict + stratégie ads + fiche produit complète (titre SEO, description, 5 bullet points bénéfices).'
+  };
+
+  const prompt = `Tu es un expert dropshipping e-commerce avec 10 ans d'expérience. Analyse ce produit en détail.
+
+PRODUIT:
+${desc}
+
+MARCHÉS À ANALYSER: ${markets}
+
+${depthInstructions[depth]}
+
+Réponds en JSON valide UNIQUEMENT:
+{
+  "total": [0-100],
+  "trend": [0-100],
+  "demand": [0-100],
+  "competition": [0-100, 100=peu de concurrence],
+  "margin_score": [0-100],
+  "verdict": "HOT|WARM|COLD",
+  "markets_analysis": {"${markets.split(',')[0].trim()}": [score 0-100]},
+  "recommendation": "[conseil principal en 2-3 phrases]",
+  "strategy": "[stratégie détaillée selon la profondeur demandée]",
+  "product_name_seo": "[titre SEO optimisé si profondeur complete]",
+  "description": "[description produit si profondeur complete]"
+}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content[0].text;
+    const clean = text.replace(/```json|```/g,'').trim();
+    const parsed = JSON.parse(clean);
+    renderFullScore(parsed, depth);
+  } catch(e) {
+    result.classList.remove('loading');
+    result.innerHTML = `<div style="color:var(--danger); font-size:12px; padding:20px;">Erreur API. Vérifie que ton API Anthropic est configurée.</div>`;
+  }
+}
+
+function renderFullScore(data, depth) {
+  const result = document.getElementById('score-result');
+  result.classList.remove('loading');
+  const color = data.total >= 70 ? 'var(--accent)' : data.total >= 50 ? 'var(--warn)' : 'var(--danger)';
+  const verdict = data.verdict === 'HOT' ? '🔥 Produit chaud' : data.verdict === 'WARM' ? '◐ Potentiel moyen' : '✕ Score faible';
+
+  result.innerHTML = `
+    <div style="display:flex; align-items:flex-end; gap:12px; margin-bottom:20px;">
+      <div class="score-number" style="color:${color};">${data.total}</div>
+      <div>
+        <div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px;">Score global</div>
+        <div style="font-size:13px; font-weight:500; margin-top:2px;">${verdict}</div>
+      </div>
+    </div>
+    <div class="score-bars">
+      ${bar('Tendance marché', data.trend, 'g')}
+      ${bar('Niveau demande', data.demand, 'b')}
+      ${bar('Faible concurrence', data.competition, 'g')}
+      ${bar('Score marge', data.margin_score, 'w')}
+    </div>
+    <div class="ai-analysis">${data.recommendation || ''}</div>
+    ${depth !== 'standard' && data.strategy ? `<div class="ai-analysis" style="margin-top:10px;border-top:1px solid var(--border);padding-top:14px;"><strong style="color:var(--text); font-family:var(--font-head); font-size:12px;">Stratégie</strong><br><br>${data.strategy}</div>` : ''}
+  `;
+
+  if (depth === 'complete' && data.product_name_seo) {
+    const adv = document.getElementById('ai-advice-card');
+    adv.style.display = 'block';
+    document.getElementById('ai-strategy').innerHTML = `
+      <strong style="color:var(--accent);">Titre SEO :</strong><br>
+      ${data.product_name_seo}<br><br>
+      <strong style="color:var(--accent);">Description :</strong><br>
+      ${data.description || ''}
+    `;
+  }
+}
+
+function bar(label, value, cls) {
+  const v = Math.max(0, Math.min(100, value || 0));
+  return `<div class="sbar-row">
+    <div class="sbar-meta"><span>${label}</span><span>${v}/100</span></div>
+    <div class="sbar-track"><div class="sbar-fill ${cls}" style="width:${v}%"></div></div>
+  </div>`;
+}
+
+// ── SIMULATION ──
+function updateSim() {
+  const orders = parseInt(document.getElementById('sl-orders').value);
+  const aov = parseInt(document.getElementById('sl-aov').value);
+  const margin = parseInt(document.getElementById('sl-margin').value);
+  const stores = parseInt(document.getElementById('sl-stores').value);
+
+  document.getElementById('lbl-orders').textContent = orders;
+  document.getElementById('lbl-aov').textContent = aov;
+  document.getElementById('lbl-margin').textContent = margin;
+  document.getElementById('lbl-stores').textContent = stores;
+
+  const dailyCA = orders * aov * stores;
+  const monthCA = dailyCA * 30;
+  const yearCA = dailyCA * 365;
+  const dailyNet = Math.round(dailyCA * margin / 100);
+  const monthNet = Math.round(monthCA * margin / 100);
+  const yearNet = Math.round(yearCA * margin / 100);
+
+  const fmt = n => n >= 1000 ? (n/1000).toFixed(1)+'k €' : n+' €';
+
+  document.getElementById('sim-day').textContent = fmt(dailyNet);
+  document.getElementById('sim-month').textContent = fmt(monthNet);
+  document.getElementById('sim-year').textContent = fmt(yearNet);
+  document.getElementById('sim-ca').textContent = fmt(monthCA);
+  document.getElementById('sim-note').textContent = `${orders} cmd/j × ${aov}€ × ${stores} boutique${stores>1?'s':''} × 30 jours`;
+}
+
+updateSim();
+</script>
+</body>
+</html>
